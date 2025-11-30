@@ -167,3 +167,71 @@ def parse_facts_from_response(response: str) -> list[str]:
                 return [facts] if facts else []
     
     return []
+
+
+def parse_structured_facts(response: str) -> list[dict]:
+    """
+    Parse structured facts from LLM response.
+    
+    Handles the new format with categories, tags, and confidence scores.
+    Expected format:
+    {
+        "facts": [
+            {
+                "content": "User likes pizza",
+                "category": "preference",
+                "tags": ["food", "pizza"],
+                "confidence": 0.95
+            }
+        ]
+    }
+    
+    Args:
+        response: Raw response from LLM
+        
+    Returns:
+        List of structured fact dictionaries
+    """
+    json_data = extract_json_from_response(response)
+    
+    if json_data is None:
+        return []
+    
+    # Extract facts array
+    facts = json_data.get("facts", [])
+    
+    if not isinstance(facts, list):
+        return []
+    
+    structured_facts = []
+    
+    for fact in facts:
+        if not isinstance(fact, dict):
+            continue
+        
+        # Validate required fields
+        if "content" not in fact:
+            continue
+        
+        # Build structured fact with defaults
+        structured_fact = {
+            "content": str(fact["content"]),
+            "category": fact.get("category", "miscellaneous"),
+            "tags": fact.get("tags", []),
+            "confidence": float(fact.get("confidence", 0.5))
+        }
+        
+        # Validate tags is a list
+        if not isinstance(structured_fact["tags"], list):
+            structured_fact["tags"] = []
+        
+        # Ensure tags are strings
+        structured_fact["tags"] = [str(tag) for tag in structured_fact["tags"]]
+        
+        # Clamp confidence to [0.0, 1.0]
+        structured_fact["confidence"] = max(0.0, min(1.0, structured_fact["confidence"]))
+        
+        structured_facts.append(structured_fact)
+    
+    return structured_facts
+
