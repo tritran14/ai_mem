@@ -15,6 +15,7 @@ from ai_mem.server.application.use_case.memory import MemoryUseCase
 from ai_mem.server.infrastructure.config import AppConfig
 from ai_mem.server.infrastructure.service.llm.ollama import OllamaService
 from ai_mem.server.infrastructure.service.vector_store.pgvector import PgVectorStore
+from ai_mem.server.infrastructure.service.knowledge_graph import KnowledgeGraphService
 
 
 class Container(containers.DeclarativeContainer):
@@ -23,7 +24,7 @@ class Container(containers.DeclarativeContainer):
     
     This container manages all dependencies and their lifecycles:
     - Configuration: Application settings
-    - Infrastructure: External services (LLM, Vector Store, Database)
+    - Infrastructure: External services (LLM, Vector Store, Database, Knowledge Graph)
     - Use Cases: Business logic
     """
 
@@ -45,12 +46,17 @@ class Container(containers.DeclarativeContainer):
         maxconn=config.provided.database.max_connections,
         connection_string=config.provided.database.connection_string,
     )
+    
+    knowledge_graph = providers.Singleton(
+        KnowledgeGraphService,
+    )
 
     # Application Layer - Use Cases
     memory_use_case = providers.Factory(
         MemoryUseCase,
         llm_service=llm_service,
         vector_store=vector_store,
+        knowledge_graph=knowledge_graph,
     )
 
     # Wiring configuration - automatically inject dependencies in these modules
